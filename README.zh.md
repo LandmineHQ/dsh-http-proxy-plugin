@@ -34,20 +34,23 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 
 ## 环境要求
 
-- dsh `0.2.2-rc.1`（已验证版本），并启用 Web app bundle（浏览器端需要）。
+- dsh `^0.2.2-rc.5`（在 `0.2.2-rc.5` 上验证，声明于 `engines.dsh`），并启用 Web app
+  bundle（浏览器端需要）。
 - 无需额外安装依赖：本 bundle 依赖的 `@deepseek-ai/dsh-http-proxy` 与
   `@deepseek-ai/schemastery` 由 dsh 自带，可从 dsh 安装目录或 profile 解析。
 
 ## 安装
 
 本包未发布到 npm，请从本 Git 仓库安装。下面的 `<owner>` 请替换为托管本仓库的 GitHub
-账号。
+账号。请固定 tag 或完整 commit：只写仓库名时，之后的每次推送都会改变已安装机器上实际
+运行的代码。
 
 ### Web UI（推荐）
 
 1. 打开 dsh Web UI，点击侧边栏的 **插件（Plugins）**。
-2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin`
-   （完整的 `https://github.com/<owner>/dsh-http-proxy-plugin` 地址也可以）。
+2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin#v1.1.0`
+   （完整的 `https://github.com/<owner>/dsh-http-proxy-plugin` 地址也可以，同样带
+   `#v1.1.0` 后缀）。
 3. 点击 **安装（Install）**，完成后再点 **立即启用（Enable now）**。
 4. 如果新卡片没有立刻出现，刷新页面即可。带 HMR 的 profile 会在线应用，无需重启 dsh。
 
@@ -56,7 +59,7 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 在该 dsh 实例里让 agent 执行：
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.1.0" })
 ```
 
 `install_bundle` 会安装包、选中它的 bundle 层并应用。注意返回的 `application`：
@@ -65,7 +68,7 @@ plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-prox
 ### 命令行
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.1.0
 ```
 
 这条命令会安装包、记录依赖并选中它的 bundle 层；带 HMR 的运行中 dsh 会直接应用，
@@ -146,9 +149,10 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 - `policy.js` 是纯逻辑：配置快照 → 解析器环境接口、URL 校验、日志安全的地址描述。
 - `probe.js` 是测试按钮的隧道：`CONNECT`、TLS、一次 `GET`、超时与原因映射 —— 只用
   Node 内置模块，不经过 dispatcher。
-- `client.js` 是浏览器半：基于共享设置表单的配置卡片，注册进
-  `plugins.bundle.config` 与 `plugins.row.config` 两个 slot。它只依赖 React 原语，
-  因此 dsh 内部客户端包调整位置不会破坏它。
+- `client.js` 是浏览器半：基于条目设置表单的配置卡片，注册进
+  `plugins.bundle.config` 与 `plugins.row.config` 两个 slot。行页面在 props 里传入自己的
+  表单，bundle 页面不传，因此卡片接受两种形态并归一到同一个 `{ state, write }`；保存与
+  恢复默认各是一次原子写入。它只依赖 React 原语，因此 dsh 内部客户端包调整位置不会破坏它。
 - `cordis.patch.yml` 插入 `http-proxy` 行，并给出默认地址。
 
 ## 文件
@@ -158,7 +162,7 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 | `index.js` | Host 插件：`Config`、协调循环、策略释放、测试路由。 |
 | `policy.js` | 配置快照 → 解析器环境接口、URL 校验、日志安全的地址描述。 |
 | `probe.js` | 测试按钮的隧道：CONNECT、TLS、一次 `GET`、超时与原因映射。 |
-| `client.js` | 浏览器半：基于共享设置表单的配置卡片。 |
+| `client.js` | 浏览器半：基于条目设置表单的配置卡片（行页面在 props 里传入自己的表单，bundle 页面不传，卡片把两种形态归一到同一个 `{ state, write }`；保存与恢复默认各是一次原子写入）。 |
 | `cordis.patch.yml` | 本 bundle 插入的 `http-proxy` 行及其默认地址。 |
 | `locale/*.json` | 插件页面使用的标题、描述和详情文档指针。 |
 | `icon.svg` | 插件列表与详情页中的图标。 |
@@ -172,8 +176,9 @@ Harness 进程中所有走普通 `fetch()` 的流量：
   现象；填入代理地址后重新测试。
 - **使用 TLS 拦截代理时报错。** 在启动 dsh 前把 `NODE_EXTRA_CA_CERTS` 指向代理的 CA
   文件；进程只在启动时读取它。
-- **安装被拒绝。** bundle 通过 peer dependencies 锁定了验证过的 dsh 版本。换用其他 dsh
-  版本时，请调整 `package.json` 中的版本范围，或使用 profile 的版本豁免，然后重新安装。
+- **安装被拒绝。** bundle 在 `engines.dsh` 中声明了它支持的 dsh 版本范围，安装与 profile
+  启动都会拒绝范围外的版本。请换用适配当前 dsh 的 bundle 版本；或在明知未验证的组合可能
+  崩溃、损坏数据的前提下，授予 profile 的精确版本豁免（`dsh plugin allow-version`）。
 - **配置为只读。** 该部署的 profile 设置是只读的；请改为在 profile 的
   `cordis.patch.yml` 中配置该行。
 
@@ -186,6 +191,11 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 
 ## Host 版本要求
 
-`dsh` `0.2.2-rc.1` 是本 bundle 编写和验证所用的版本。[`package.json`](package.json)
-中 `@deepseek-ai/dsh-http-proxy` 与 `@deepseek-ai/schemastery` 的 peer 范围就是 profile
-兼容性检查读取的内容，因此换用其他 dsh 版本时需要匹配的范围。
+profile 的兼容性检查读取的是 `engines.dsh`：本 bundle 声明 `^0.2.2-rc.5`，并在 dsh
+`0.2.2-rc.5` 上验证。验证了更新的版本线之后，请在 [`package.json`](package.json) 中相应
+上调该范围，并保持它如实反映实际验证面——范围外的版本会在安装和启动时被拒绝，而不是留到
+运行时以看似代理故障的方式失败。
+
+`@deepseek-ai/dsh-http-proxy` 与 `@deepseek-ai/schemastery` 的 peer 范围是解析声明，不是
+兼容性判据：本进程通过该库共享运行时唯一的 undici dispatcher，因此加载的必须是 dsh 安装
+目录中的那一份。存在 `engines.dsh` 时，dsh 只检查该字段。

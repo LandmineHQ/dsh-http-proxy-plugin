@@ -2,11 +2,17 @@
  * Browser half of the HTTP proxy bundle: the configuration card on the Plugins
  * page.
  *
- * The card edits this bundle's own Host row (`http-proxy`) through the shared
- * configuration mirror — `ctx.configForms.get(entryId)` — so a saved value
- * reaches the Host plugin as a volatile update and the proxy policy is
- * reinstalled without a restart. Nothing here imports another client package:
- * the card is plain React over that service and the host theme's tokens.
+ * Two pages show this card, and they hand it their form differently.
+ * `plugins.row.config` renders one row's configuration and passes the entry's
+ * form in its own props — the page owner's `{ state, mutate }` face, fenced by
+ * the revision it read. `plugins.bundle.config` renders a bundle's own
+ * configuration on the bundle page and passes no form at all, so that page reads
+ * the entry's form from the shared settings service and follows it live.
+ *
+ * Both faces are reduced here to `{ state, write }`: accepted values, the
+ * override ledger, writability, and one atomic write per user action. Nothing in
+ * the card knows which page it is on, and nothing imports another client
+ * package: the card is plain React over that face and the host theme's tokens.
  */
 window.__ModuleLoader__.load({
   id: '@local/dsh-http-proxy',
@@ -39,7 +45,8 @@ window.__ModuleLoader__.load({
       reset: 'Reset to default',
       readOnly: 'This deployment stores settings read-only.',
       loading: 'Loading the current settings…',
-      unavailable: 'This plugin is not loaded, so it cannot be configured right now.',
+      unavailable:
+        'This plugin is not loaded, so it cannot be configured right now. Check that its row is switched on and that this dsh version satisfies the range the bundle declares in engines.dsh.',
       save: 'Save',
       saving: 'Saving…',
       saveFailed: 'The deployment did not accept these values; they were left for you to correct.',
@@ -77,7 +84,8 @@ window.__ModuleLoader__.load({
       reset: '恢复默认',
       readOnly: '本部署的设置为只读。',
       loading: '正在读取当前设置…',
-      unavailable: '该插件当前未加载，暂时无法配置。',
+      unavailable:
+        '该插件当前未加载，暂时无法配置：请确认该行已启用，并确认本 dsh 版本满足 bundle 在 engines.dsh 中声明的范围。',
       save: '保存',
       saving: '保存中…',
       saveFailed: '本部署没有接受这些值，已保留供你修改。',
@@ -230,17 +238,43 @@ window.__ModuleLoader__.load({
     })
 
     /**
-     * The editable proxy form: one staged draft per field, saved through the
-     * shared form so concurrent editors of this entry cannot lose a write.
-     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the entry's form.
+     * The face of a form the page owner passed in: the values it read, and one
+     * atomic write carrying the revision it read them at.
+     * @param {{ state: Record<string, unknown>, mutate: Function }} form - the entry's page-owner face.
+     * @returns {{ state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} the card's face.
+     */
+    function ownerFace(form) {
+      return {
+        state: form.state,
+        write: (ops) => form.mutate(ops, form.state.revision),
+      }
+    }
+
+    /**
+     * The face of the entry's shared form, for a page the owner supplies no form
+     * to: values follow the settings mirror, and each write is fenced by the
+     * revision the card last saw.
+     * @param {{ getSnapshot: Function, subscribe: Function, mutate: Function }} form - the entry's shared form.
+     * @returns {{ state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} the card's face.
+     */
+    function useServiceFace(form) {
+      const subscribe = React.useCallback((listener) => form.subscribe(listener), [form])
+      const getSnapshot = React.useCallback(() => form.getSnapshot(), [form])
+      const state = React.useSyncExternalStore(subscribe, getSnapshot)
+      const write = React.useCallback((ops) => form.mutate(ops, state.revision), [form, state.revision])
+      return { state, write }
+    }
+
+    /**
+     * The editable proxy form: one staged draft per field, saved as one atomic
+     * mutation so the three addresses can never land as half a configuration.
+     * @param {{ t: (key: string) => string, state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} props
+     *   - locale reader and the entry's form face.
      * @returns {unknown} the form.
      */
     function ProxyForm(props) {
-      const { t, form } = props
-      const subscribe = React.useCallback((listener) => form.subscribe(listener), [form])
-      const getSnapshot = React.useCallback(() => form.getSnapshot(), [form])
-      const snapshot = React.useSyncExternalStore(subscribe, getSnapshot)
-      const accepted = snapshot.value ?? {}
+      const { t, state, write } = props
+      const accepted = state.value ?? {}
       const acceptedText = FIELDS.map(([field]) => textOf(accepted[field])).join('\u0000')
       const [drafts, setDrafts] = React.useState(() => draftsOf(accepted))
       const [dirty, setDirty] = React.useState(false)
@@ -250,33 +284,39 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         if (dirty) return
-        setDrafts(draftsOf(accepted))
+        setDrafts(draftsOf(state.value ?? {}))
         // acceptedText changes whenever the Host accepts a different section.
       }, [acceptedText, dirty])
 
-      if (snapshot.status === 'unavailable') {
+      if (state.status === 'unavailable') {
         return h('p', { style: hintStyle }, t('unavailable'))
       }
-      if (snapshot.status === 'loading') {
+      if (state.status === 'loading') {
         return h('p', { style: hintStyle }, t('loading'))
       }
 
-      const writable = snapshot.writable === true
+      const writable = state.writable === true
       const busy = !writable || saving
 
-      /** Write every field whose draft differs from the accepted section. */
+      /** Write every field whose draft differs from the accepted section, in one mutation. */
       const save = async () => {
+        const ops = []
+        for (const [field] of FIELDS) {
+          const desired = drafts[field].trim()
+          if (desired === textOf(accepted[field]).trim()) continue
+          // An empty value is a real choice: it overrides the composition's
+          // address and tells the Host row to send that scheme directly.
+          ops.push({ op: 'set', path: [field], value: desired })
+        }
+        if (ops.length === 0) {
+          setDirty(false)
+          setFailed(false)
+          return
+        }
         setSaving(true)
         setFailed(false)
-        let acceptedAll = true
         try {
-          for (const [field] of FIELDS) {
-            const desired = drafts[field].trim()
-            if (desired === textOf(accepted[field]).trim()) continue
-            // An empty value is a real choice: it overrides the composition's
-            // address and tells the Host row to send that scheme directly.
-            if (!(await form.set(field, desired))) acceptedAll = false
-          }
+          const acceptedAll = await write(ops)
           setDirty(false)
           setFailed(!acceptedAll)
         } catch (error) {
@@ -286,16 +326,17 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** Clear every override this page writes, restoring the composition values. */
+      /** Clear every override this page writes, restoring the composition values, in one mutation. */
       const resetAll = async () => {
+        const ops = FIELDS.filter(([field]) => overridden(state.user, field)).map(([field]) => ({
+          op: 'unset',
+          path: [field],
+        }))
+        if (ops.length === 0) return
         setSaving(true)
         setFailed(false)
-        let acceptedAll = true
         try {
-          for (const [field] of FIELDS) {
-            if (!overridden(snapshot.user, field)) continue
-            if (!(await form.unset(field))) acceptedAll = false
-          }
+          const acceptedAll = await write(ops)
           setDirty(false)
           setFailed(!acceptedAll)
         } catch (error) {
@@ -313,7 +354,7 @@ window.__ModuleLoader__.load({
             'label',
             { htmlFor: id, style: labelStyle },
             t(label),
-            overridden(snapshot.user, field) ? h('span', { style: { ...hintStyle, display: 'inline', marginLeft: '6px' } }, `(${t('overridden')})`) : null,
+            overridden(state.user, field) ? h('span', { style: { ...hintStyle, display: 'inline', marginLeft: '6px' } }, `(${t('overridden')})`) : null,
           ),
           h('input', {
             id,
@@ -335,8 +376,8 @@ window.__ModuleLoader__.load({
       )
 
       const testing = probe !== undefined && probe.status === 'running'
-      const draftRoute = describe((drafts.httpsProxy || drafts.httpProxy).trim())
       const unsaved = FIELDS.some(([field]) => drafts[field].trim() !== textOf(accepted[field]).trim())
+      const hasOverride = FIELDS.some(([field]) => overridden(state.user, field))
 
       /**
        * Ask the Host to send one real request to Google through the addresses in
@@ -414,7 +455,7 @@ window.__ModuleLoader__.load({
             { type: 'button', style: buttonStyle(false, busy || testing), disabled: busy || testing, onClick: runTest },
             testing ? t('testing') : t('test'),
           ),
-          FIELDS.some(([field]) => overridden(snapshot.user, field))
+          hasOverride
             ? h(
                 'button',
                 { type: 'button', style: buttonStyle(false, busy || testing), disabled: busy || testing, onClick: resetAll },
@@ -430,30 +471,58 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Render the card's one-liner or its form, as the Plugins page asks.
-     * @param {{ view: 'summary' | 'page', t: (key: string) => string, form?: object }} props - the requested view and its face.
+     * The form over a page owner's face: the row page read the entry itself.
+     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the owner's form.
+     * @returns {unknown} the form.
+     */
+    function OwnerProxyForm(props) {
+      const face = ownerFace(props.form)
+      return h(ProxyForm, { t: props.t, state: face.state, write: face.write })
+    }
+
+    /**
+     * The form over the entry's shared form: the bundle page was handed none.
+     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the entry's shared form.
+     * @returns {unknown} the form.
+     */
+    function ServiceProxyForm(props) {
+      const face = useServiceFace(props.form)
+      return h(ProxyForm, { t: props.t, state: face.state, write: face.write })
+    }
+
+    /**
+     * Render the card's one-liner or its form, as the Plugins page asks. The
+     * page's own form wins; a page that passes none falls back to the entry's
+     * shared form, which is read by id — a deployment that switched the row off
+     * then shows the card's own unavailable status instead of a page that
+     * silently does nothing.
+     * @param {{ view: 'summary' | 'page', t: (key: string) => string, form?: object, fallbackForm?: object }} props
+     *   - the requested view and the forms this page carries.
      * @returns {unknown} the one-liner, or the form.
      */
     function ProxyCard(props) {
       const { t } = props
       if (props.view === 'summary') return t('description')
-      return h(ProxyForm, { t, form: props.form })
+      if (props.form !== undefined) return h(OwnerProxyForm, { t, form: props.form })
+      if (props.fallbackForm !== undefined) return h(ServiceProxyForm, { t, form: props.fallbackForm })
+      return h('p', { style: hintStyle }, t('unavailable'))
     }
 
     /** Required services (cordis fiber inject). */
     const inject = ['slots', 'locale', 'configForms']
 
     /**
-     * Mount the proxy page on the bundle's own page and on the row's page. A
+     * Mount the proxy card on the bundle's own page and on the row's page. A
      * third-party bundle's configuration belongs in these two slots;
-     * `plugins.item` is reserved for the official settings pages. The form is
-     * read by id, so a deployment that switched the row off shows the card's own
-     * unavailable status instead of a page that silently does nothing.
+     * `plugins.item` is reserved for the official settings pages. Both
+     * registrations inject the entry's shared form under `fallbackForm` — a key
+     * of its own, so it can never shadow the `form` the row page supplies.
      * @param ctx - the browser plugin context.
      */
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'http-proxy: dictionaries')
-      const form = ctx.configForms.get(ENTRY_ID)
+      const sharedForm = ctx.configForms.get(ENTRY_ID)
+      const faces = () => ({ fallbackForm: sharedForm })
       const pages = [
         ['plugins.bundle.config', PACKAGE_NAME],
         ['plugins.row.config', `${PACKAGE_NAME}#${ENTRY_ID}`],
@@ -461,15 +530,7 @@ window.__ModuleLoader__.load({
       ctx.effect(() => {
         const disposers = pages.map(([name, key]) =>
           ctx.slots.inject(name, () =>
-            ctx.slots.register(
-              {
-                name,
-                key,
-                locale: NS,
-                inject: () => ({ form }),
-              },
-              ProxyCard,
-            ),
+            ctx.slots.register({ name, key, locale: NS, inject: faces }, ProxyCard),
           ),
         )
         return () => {

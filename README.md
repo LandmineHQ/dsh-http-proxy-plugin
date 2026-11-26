@@ -38,7 +38,8 @@ YAML.
 
 ## Requirements
 
-- dsh `0.2.2-rc.1` (tested) with the Web app bundle, for the browser half.
+- dsh `^0.2.2-rc.5` (verified on `0.2.2-rc.5`, declared in `engines.dsh`) with the
+  Web app bundle, for the browser half.
 - Nothing else to install: the bundle's two dependencies,
   `@deepseek-ai/dsh-http-proxy` and `@deepseek-ai/schemastery`, are shipped by
   dsh itself and resolve from the installation or the profile.
@@ -46,13 +47,16 @@ YAML.
 ## Installation
 
 This package is not published to npm; install it from this Git repository.
-Replace `<owner>` with the GitHub account that hosts it.
+Replace `<owner>` with the GitHub account that hosts it. Pin a tag or a full
+commit — a bare repository spec makes every later push change what runs on a
+machine that already installed it.
 
 ### Web UI (recommended)
 
 1. Open the dsh Web UI and select **Plugins** in the sidebar.
-2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin`
-   (a full `https://github.com/<owner>/dsh-http-proxy-plugin` URL also works).
+2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin#v1.1.0`
+   (a full `https://github.com/<owner>/dsh-http-proxy-plugin` URL also works,
+   with the same `#v1.1.0` suffix).
 3. Press **Install**, then **Enable now** on the finished screen.
 4. Refresh the page if the new card does not appear. On a profile with HMR the
    bundle is applied live, without restarting dsh.
@@ -62,7 +66,7 @@ Replace `<owner>` with the GitHub account that hosts it.
 Ask the agent in that dsh instance to install the bundle:
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.1.0" })
 ```
 
 `install_bundle` installs the package, selects its bundle layer, and applies it.
@@ -72,7 +76,7 @@ means this profile runs without HMR and dsh has to be restarted.
 ### CLI
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.1.0
 ```
 
 That installs the package, records the dependency, and selects its bundle layer;
@@ -163,10 +167,13 @@ no proxy URL, because it may carry credentials.
   face, URL validation, log-safe addresses.
 - `probe.js` is the test button's tunnel: `CONNECT`, TLS, one `GET`, timeout and
   reason mapping — Node built-ins only, no dispatcher involved.
-- `client.js` is the browser half: the configuration card over the shared
+- `client.js` is the browser half: the configuration card over an entry's
   settings form, registered into the `plugins.bundle.config` and
-  `plugins.row.config` slots. It imports only React primitives, so a moved
-  internal client package cannot break it.
+  `plugins.row.config` slots. The row page passes its own form in props and the
+  bundle page passes none, so the card accepts either face and reduces both to
+  the same `{ state, write }`; both save and reset are one atomic mutation. It
+  imports only React primitives, so a moved internal client package cannot break
+  it.
 - `cordis.patch.yml` inserts the `http-proxy` row with the default addresses.
 
 ## Files
@@ -191,9 +198,11 @@ no proxy URL, because it may carry credentials.
   proxy and test again.
 - **TLS errors with an intercepting proxy.** Set `NODE_EXTRA_CA_CERTS` to the
   proxy's CA file before launching dsh; the process reads it only at startup.
-- **Installation refused.** The bundle pins the dsh version it was verified
-  against through its peer dependencies. On a different dsh release, adjust the
-  ranges in `package.json` or use the profile's version exemption, then reinstall.
+- **Installation refused.** The bundle declares the dsh releases it works with in
+  `engines.dsh`, and installation and profile startup refuse a release outside
+  that range. Install a bundle version built for this dsh, or — after accepting
+  that an untested pair may crash or corrupt data — grant the profile's
+  exact-version exemption (`dsh plugin allow-version`).
 - **Configuration is read-only.** This deployment stores profile settings
   read-only; configure the row in the profile's `cordis.patch.yml` instead.
 
@@ -207,7 +216,14 @@ no proxy URL, because it may carry credentials.
 
 ## Requirements for the Host
 
-`dsh` `0.2.2-rc.1` is the version this bundle was written and verified against.
-The `@deepseek-ai/dsh-http-proxy` and `@deepseek-ai/schemastery` peer ranges in
-[`package.json`](package.json) are what the profile's compatibility check reads,
-so a different dsh release needs matching ranges.
+`engines.dsh` is what the profile's compatibility check reads: the bundle declares
+`^0.2.2-rc.5`, verified against dsh `0.2.2-rc.5`. Raise that range in
+[`package.json`](package.json) when you verify a newer line, and keep it honest —
+a release outside it is refused at installation and at startup rather than left
+to fail in ways that look like a proxy fault.
+
+The `@deepseek-ai/dsh-http-proxy` and `@deepseek-ai/schemastery` peer ranges are a
+resolution statement, not the compatibility check: this process shares the
+runtime's single undici dispatcher through that library, so the copy that loads
+must be the installation's. When `engines.dsh` is present, dsh checks that field
+alone.
