@@ -48,9 +48,9 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 ### Web UI（推荐）
 
 1. 打开 dsh Web UI，点击侧边栏的 **插件（Plugins）**。
-2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin#v1.1.0`
+2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin#v1.2.0`
    （完整的 `https://github.com/<owner>/dsh-http-proxy-plugin` 地址也可以，同样带
-   `#v1.1.0` 后缀）。
+   `#v1.2.0` 后缀）。
 3. 点击 **安装（Install）**，完成后再点 **立即启用（Enable now）**。
 4. 如果新卡片没有立刻出现，刷新页面即可。带 HMR 的 profile 会在线应用，无需重启 dsh。
 
@@ -59,7 +59,7 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 在该 dsh 实例里让 agent 执行：
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.1.0" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.2.0" })
 ```
 
 `install_bundle` 会安装包、选中它的 bundle 层并应用。注意返回的 `application`：
@@ -68,7 +68,7 @@ plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-prox
 ### 命令行
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.1.0
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.2.0
 ```
 
 这条命令会安装包、记录依赖并选中它的 bundle 层；带 HMR 的运行中 dsh 会直接应用，
@@ -112,9 +112,12 @@ Web UI 的 **插件** 页面会出现 **HTTP 代理** 卡片及其插件行；
 
 ### 在 Web UI 中操作
 
-在侧边栏选择 **插件**，打开 **HTTP 代理** bundle：配置区就是这三个字段。**保存** 会把值
-写进 profile 自己的 patch，并原地重装策略；**恢复默认** 会清除覆盖值，让
-`cordis.patch.yml` 中的值重新生效。
+在侧边栏选择 **插件**，打开 **HTTP 代理** bundle：在描述与预览图之下是一个配置区，三个
+字段都在其中，bundle 的行则列在配置区之后。**保存** 会把值写进 profile 自己的 patch，并
+原地重装策略；**恢复默认** 会清除覆盖值，让 `cordis.patch.yml` 中的值重新生效。
+
+配置没有单独的页面：一个 bundle、一个行、一组地址，因此配置区直接放在 bundle 页上，而不是
+藏在某行的 **配置** 按钮之后。把该行关掉时配置区仍然在，并在重新开启该行之前保持只读。
 
 **测试** 会用输入框里当前的地址（无论是否保存）向
 `https://www.google.com/generate_204` 发一次真实请求，并在按钮旁显示结果，例如
@@ -149,10 +152,11 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 - `policy.js` 是纯逻辑：配置快照 → 解析器环境接口、URL 校验、日志安全的地址描述。
 - `probe.js` 是测试按钮的隧道：`CONNECT`、TLS、一次 `GET`、超时与原因映射 —— 只用
   Node 内置模块，不经过 dispatcher。
-- `client.js` 是浏览器半：基于条目设置表单的配置卡片，注册进
-  `plugins.bundle.config` 与 `plugins.row.config` 两个 slot。行页面在 props 里传入自己的
-  表单，bundle 页面不传，因此卡片接受两种形态并归一到同一个 `{ state, write }`；保存与
-  恢复默认各是一次原子写入。它只依赖 React 原语，因此 dsh 内部客户端包调整位置不会破坏它。
+- `client.js` 是浏览器半：基于条目设置表单的配置区，只注册进 `plugins.bundle.config`，
+  键为包名。该 slot 不会从页面收到配置表单，因此配置区按条目 id 从共享设置服务读取表单；
+  保存与恢复默认各是一次原子写入。它只依赖 React 原语，因此 dsh 内部客户端包调整位置不会
+  破坏它。
+- `docs/` 存放插件页的预览图，以及指向它的单行详情文档（英文与中文）。
 - `cordis.patch.yml` 插入 `http-proxy` 行，并给出默认地址。
 
 ## 文件
@@ -162,9 +166,10 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 | `index.js` | Host 插件：`Config`、协调循环、策略释放、测试路由。 |
 | `policy.js` | 配置快照 → 解析器环境接口、URL 校验、日志安全的地址描述。 |
 | `probe.js` | 测试按钮的隧道：CONNECT、TLS、一次 `GET`、超时与原因映射。 |
-| `client.js` | 浏览器半：基于条目设置表单的配置卡片（行页面在 props 里传入自己的表单，bundle 页面不传，卡片把两种形态归一到同一个 `{ state, write }`；保存与恢复默认各是一次原子写入）。 |
+| `client.js` | 浏览器半：基于条目共享设置表单的配置区。 |
 | `cordis.patch.yml` | 本 bundle 插入的 `http-proxy` 行及其默认地址。 |
 | `locale/*.json` | 插件页面使用的标题、描述和详情文档指针。 |
+| `docs/` | 详情文档（`DETAIL.md`、`DETAIL.zh.md`）及其展示的预览图。 |
 | `icon.svg` | 插件列表与详情页中的图标。 |
 
 ## 常见问题

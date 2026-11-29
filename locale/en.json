@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "HTTP proxy",
-    "description": "Route model requests and other outbound HTTP traffic through a configurable proxy, editable on the Plugins page.",
-    "detail": "README.md"
+    "description": "Routes every outbound HTTP request the process makes — model calls, web search and fetch, and HTTP MCP servers — through the proxy addresses saved here, and applies them without a restart. Save installs the addresses; Test sends one real request to www.google.com through the ones currently in the form. Only http(s):// proxies are accepted (no SOCKS or PAC), loopback always connects directly, and a TLS-intercepting proxy needs NODE_EXTRA_CA_CERTS before dsh starts.",
+    "detail": "docs/DETAIL.md"
   }
 }

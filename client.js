@@ -1,18 +1,18 @@
 /**
- * Browser half of the HTTP proxy bundle: the configuration card on the Plugins
- * page.
+ * Browser half of the HTTP proxy bundle: the configuration block on the bundle's
+ * own Plugins page.
  *
- * Two pages show this card, and they hand it their form differently.
- * `plugins.row.config` renders one row's configuration and passes the entry's
- * form in its own props — the page owner's `{ state, mutate }` face, fenced by
- * the revision it read. `plugins.bundle.config` renders a bundle's own
- * configuration on the bundle page and passes no form at all, so that page reads
- * the entry's form from the shared settings service and follows it live.
+ * The page belongs to the plugin manager, which draws the icon, title, package
+ * name, description, and the detail image itself, then leaves one section for
+ * this bundle's own configuration and lists the bundle's rows below it. So this
+ * file registers exactly one entry — `plugins.bundle.config`, keyed by the
+ * package name — and renders neither a heading nor an introduction.
  *
- * Both faces are reduced here to `{ state, write }`: accepted values, the
- * override ledger, writability, and one atomic write per user action. Nothing in
- * the card knows which page it is on, and nothing imports another client
- * package: the card is plain React over that face and the host theme's tokens.
+ * The owner passes no configuration form to that slot, unlike a row's page, so
+ * the block reads the entry's form from the shared settings service by entry id.
+ * A saved value reaches the Host plugin as a volatile update and the proxy
+ * policy is reinstalled without a restart. Nothing here imports another client
+ * package: the block is plain React over that form and the host theme's tokens.
  */
 window.__ModuleLoader__.load({
   id: '@local/dsh-http-proxy',
@@ -22,15 +22,13 @@ window.__ModuleLoader__.load({
 
     /** Profile entry id of the Host row this page configures. */
     const ENTRY_ID = 'http-proxy'
-    /** Package name of the bundle whose pages carry this card. */
+    /** Package name of the bundle whose page carries this block. */
     const PACKAGE_NAME = '@local/dsh-http-proxy'
     /** Dictionary namespace owned by this page. */
     const NS = 'settings.httpProxy'
 
-    /** English copy. */
+    /** English copy. The bundle title and description belong to locale/en.json. */
     const en = {
-      title: 'HTTP proxy',
-      description: 'Route model requests and other outbound HTTP traffic through a proxy.',
       httpProxyLabel: 'HTTP proxy',
       httpProxyHint:
         'Proxy URL for http:// requests, such as http://127.0.0.1:7890. Leave empty to send them directly.',
@@ -46,7 +44,7 @@ window.__ModuleLoader__.load({
       readOnly: 'This deployment stores settings read-only.',
       loading: 'Loading the current settings…',
       unavailable:
-        'This plugin is not loaded, so it cannot be configured right now. Check that its row is switched on and that this dsh version satisfies the range the bundle declares in engines.dsh.',
+        'The proxy component is not running, so these addresses cannot be edited. Switch its row on below; this section becomes ready as soon as it starts.',
       save: 'Save',
       saving: 'Saving…',
       saveFailed: 'The deployment did not accept these values; they were left for you to correct.',
@@ -64,14 +62,12 @@ window.__ModuleLoader__.load({
       reasonNoResponse: 'The proxy answered without an HTTP status',
       reasonInvalid: 'Not an http(s):// proxy address',
       reasonAborted: 'Cancelled',
-      reasonUnavailable: 'The test endpoint is not loaded yet; restart dsh, then reload this page.',
+      reasonUnavailable: 'The test endpoint is not running; switch the row on below, then test again.',
       reasonError: 'The request failed',
     }
 
     /** Simplified Chinese copy. */
     const zh = {
-      title: 'HTTP 代理',
-      description: '让模型请求和其他出站 HTTP 流量通过代理发出。',
       httpProxyLabel: 'HTTP 代理',
       httpProxyHint: 'http:// 请求使用的代理地址，例如 http://127.0.0.1:7890；留空表示直连。',
       httpsProxyLabel: 'HTTPS 代理',
@@ -84,8 +80,7 @@ window.__ModuleLoader__.load({
       reset: '恢复默认',
       readOnly: '本部署的设置为只读。',
       loading: '正在读取当前设置…',
-      unavailable:
-        '该插件当前未加载，暂时无法配置：请确认该行已启用，并确认本 dsh 版本满足 bundle 在 engines.dsh 中声明的范围。',
+      unavailable: '代理组件当前未运行，因此这些地址无法编辑。请在下方开启它的行；它一启动本节就会就绪。',
       save: '保存',
       saving: '保存中…',
       saveFailed: '本部署没有接受这些值，已保留供你修改。',
@@ -103,7 +98,7 @@ window.__ModuleLoader__.load({
       reasonNoResponse: '代理返回内容不含 HTTP 状态',
       reasonInvalid: '不是 http(s):// 代理地址',
       reasonAborted: '已取消',
-      reasonUnavailable: '测试接口还没加载，请重启 dsh 后刷新本页重试。',
+      reasonUnavailable: '测试接口当前未运行；请在下方开启该行后重新测试。',
       reasonError: '请求失败',
     }
 
@@ -238,42 +233,17 @@ window.__ModuleLoader__.load({
     })
 
     /**
-     * The face of a form the page owner passed in: the values it read, and one
-     * atomic write carrying the revision it read them at.
-     * @param {{ state: Record<string, unknown>, mutate: Function }} form - the entry's page-owner face.
-     * @returns {{ state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} the card's face.
+     * The bundle's configuration block: one staged draft per field, saved as one
+     * atomic mutation so the three addresses can never land as half a
+     * configuration, with the test button beside the save control.
+     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the entry's shared form.
+     * @returns {unknown} the block.
      */
-    function ownerFace(form) {
-      return {
-        state: form.state,
-        write: (ops) => form.mutate(ops, form.state.revision),
-      }
-    }
-
-    /**
-     * The face of the entry's shared form, for a page the owner supplies no form
-     * to: values follow the settings mirror, and each write is fenced by the
-     * revision the card last saw.
-     * @param {{ getSnapshot: Function, subscribe: Function, mutate: Function }} form - the entry's shared form.
-     * @returns {{ state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} the card's face.
-     */
-    function useServiceFace(form) {
+    function BundleConfig(props) {
+      const { t, form } = props
       const subscribe = React.useCallback((listener) => form.subscribe(listener), [form])
       const getSnapshot = React.useCallback(() => form.getSnapshot(), [form])
       const state = React.useSyncExternalStore(subscribe, getSnapshot)
-      const write = React.useCallback((ops) => form.mutate(ops, state.revision), [form, state.revision])
-      return { state, write }
-    }
-
-    /**
-     * The editable proxy form: one staged draft per field, saved as one atomic
-     * mutation so the three addresses can never land as half a configuration.
-     * @param {{ t: (key: string) => string, state: Record<string, unknown>, write: (ops: object[]) => Promise<boolean> }} props
-     *   - locale reader and the entry's form face.
-     * @returns {unknown} the form.
-     */
-    function ProxyForm(props) {
-      const { t, state, write } = props
       const accepted = state.value ?? {}
       const acceptedText = FIELDS.map(([field]) => textOf(accepted[field])).join('\u0000')
       const [drafts, setDrafts] = React.useState(() => draftsOf(accepted))
@@ -316,7 +286,7 @@ window.__ModuleLoader__.load({
         setSaving(true)
         setFailed(false)
         try {
-          const acceptedAll = await write(ops)
+          const acceptedAll = await form.mutate(ops, state.revision)
           setDirty(false)
           setFailed(!acceptedAll)
         } catch (error) {
@@ -336,7 +306,7 @@ window.__ModuleLoader__.load({
         setSaving(true)
         setFailed(false)
         try {
-          const acceptedAll = await write(ops)
+          const acceptedAll = await form.mutate(ops, state.revision)
           setDirty(false)
           setFailed(!acceptedAll)
         } catch (error) {
@@ -394,7 +364,7 @@ window.__ModuleLoader__.load({
           })
           if (!response.ok) {
             // The route belongs to the Host generation this bundle shipped with;
-            // a missing route means that generation has not been loaded yet.
+            // a missing route means the row is not running.
             setProbe({
               status: 'done',
               result: { ok: false, code: 'unavailable', proxy: describe(advertised), ms: 0, detail: `HTTP ${response.status}` },
@@ -470,73 +440,36 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /**
-     * The form over a page owner's face: the row page read the entry itself.
-     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the owner's form.
-     * @returns {unknown} the form.
-     */
-    function OwnerProxyForm(props) {
-      const face = ownerFace(props.form)
-      return h(ProxyForm, { t: props.t, state: face.state, write: face.write })
-    }
-
-    /**
-     * The form over the entry's shared form: the bundle page was handed none.
-     * @param {{ t: (key: string) => string, form: object }} props - locale reader and the entry's shared form.
-     * @returns {unknown} the form.
-     */
-    function ServiceProxyForm(props) {
-      const face = useServiceFace(props.form)
-      return h(ProxyForm, { t: props.t, state: face.state, write: face.write })
-    }
-
-    /**
-     * Render the card's one-liner or its form, as the Plugins page asks. The
-     * page's own form wins; a page that passes none falls back to the entry's
-     * shared form, which is read by id — a deployment that switched the row off
-     * then shows the card's own unavailable status instead of a page that
-     * silently does nothing.
-     * @param {{ view: 'summary' | 'page', t: (key: string) => string, form?: object, fallbackForm?: object }} props
-     *   - the requested view and the forms this page carries.
-     * @returns {unknown} the one-liner, or the form.
-     */
-    function ProxyCard(props) {
-      const { t } = props
-      if (props.view === 'summary') return t('description')
-      if (props.form !== undefined) return h(OwnerProxyForm, { t, form: props.form })
-      if (props.fallbackForm !== undefined) return h(ServiceProxyForm, { t, form: props.fallbackForm })
-      return h('p', { style: hintStyle }, t('unavailable'))
-    }
-
     /** Required services (cordis fiber inject). */
     const inject = ['slots', 'locale', 'configForms']
 
     /**
-     * Mount the proxy card on the bundle's own page and on the row's page. A
-     * third-party bundle's configuration belongs in these two slots;
-     * `plugins.item` is reserved for the official settings pages. Both
-     * registrations inject the entry's shared form under `fallbackForm` — a key
-     * of its own, so it can never shadow the `form` the row page supplies.
+     * Mount the configuration block on the bundle's own page. The plugin manager
+     * renders that section only for a bundle that registered here, so this one
+     * registration is also what makes the section appear; a third-party
+     * bundle's configuration does not belong in `plugins.item`, which is
+     * reserved for the official settings pages. The row has no page of its own:
+     * one bundle, one row, one set of addresses.
      * @param ctx - the browser plugin context.
      */
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'http-proxy: dictionaries')
-      const sharedForm = ctx.configForms.get(ENTRY_ID)
-      const faces = () => ({ fallbackForm: sharedForm })
-      const pages = [
-        ['plugins.bundle.config', PACKAGE_NAME],
-        ['plugins.row.config', `${PACKAGE_NAME}#${ENTRY_ID}`],
-      ]
-      ctx.effect(() => {
-        const disposers = pages.map(([name, key]) =>
-          ctx.slots.inject(name, () =>
-            ctx.slots.register({ name, key, locale: NS, inject: faces }, ProxyCard),
+      const form = ctx.configForms.get(ENTRY_ID)
+      ctx.effect(
+        () =>
+          ctx.slots.inject('plugins.bundle.config', () =>
+            ctx.slots.register(
+              {
+                name: 'plugins.bundle.config',
+                key: PACKAGE_NAME,
+                locale: NS,
+                inject: () => ({ form }),
+              },
+              BundleConfig,
+            ),
           ),
-        )
-        return () => {
-          for (const dispose of disposers) dispose()
-        }
-      }, 'http-proxy: page')
+        'http-proxy: bundle configuration',
+      )
     }
 
     return { NS, apply, inject }

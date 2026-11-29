@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "HTTP 代理",
-    "description": "让模型请求和其他出站 HTTP 流量通过可配置的代理发出，可在插件页面直接修改。",
-    "detail": "README.zh.md"
+    "description": "把本进程所有出站 HTTP 请求（模型调用、网页搜索与抓取、HTTP MCP 服务器）改为经此处保存的代理地址发出，保存后立即生效，无需重启。保存即应用；测试会用表单中当前的地址向 www.google.com 发一次真实请求。只接受 http(s):// 代理（不支持 SOCKS 与 PAC），本机回环始终直连；使用 TLS 拦截代理需在启动 dsh 前设置 NODE_EXTRA_CA_CERTS。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

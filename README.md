@@ -54,9 +54,9 @@ machine that already installed it.
 ### Web UI (recommended)
 
 1. Open the dsh Web UI and select **Plugins** in the sidebar.
-2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin#v1.1.0`
+2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin#v1.2.0`
    (a full `https://github.com/<owner>/dsh-http-proxy-plugin` URL also works,
-   with the same `#v1.1.0` suffix).
+   with the same `#v1.2.0` suffix).
 3. Press **Install**, then **Enable now** on the finished screen.
 4. Refresh the page if the new card does not appear. On a profile with HMR the
    bundle is applied live, without restarting dsh.
@@ -66,7 +66,7 @@ machine that already installed it.
 Ask the agent in that dsh instance to install the bundle:
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.1.0" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.2.0" })
 ```
 
 `install_bundle` installs the package, selects its bundle layer, and applies it.
@@ -76,7 +76,7 @@ means this profile runs without HMR and dsh has to be restarted.
 ### CLI
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.1.0
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.2.0
 ```
 
 That installs the package, records the dependency, and selects its bundle layer;
@@ -125,10 +125,16 @@ resolver the same way.
 
 ### From the Web UI
 
-Select **Plugins** in the sidebar and open the **HTTP proxy** bundle: its
-configuration section holds the three fields. **Save** writes the values into the
+Select **Plugins** in the sidebar and open the **HTTP proxy** bundle: below its
+description and preview image, one configuration section holds the three fields,
+and the bundle's row is listed under it. **Save** writes the values into the
 profile's own patch and reinstalls the policy in place. **Reset to default** clears
 the override so the values in `cordis.patch.yml` apply again.
+
+The configuration has no page of its own: one bundle, one row, one set of
+addresses, so the section lives on the bundle page instead of behind a per-row
+**Configure** button. Switching the row off leaves the section in place and makes
+it read-only until the row is switched on again.
 
 **Test** sends one real request to `https://www.google.com/generate_204` through
 the addresses currently in the inputs — saved or not — and reports the outcome
@@ -167,13 +173,14 @@ no proxy URL, because it may carry credentials.
   face, URL validation, log-safe addresses.
 - `probe.js` is the test button's tunnel: `CONNECT`, TLS, one `GET`, timeout and
   reason mapping — Node built-ins only, no dispatcher involved.
-- `client.js` is the browser half: the configuration card over an entry's
-  settings form, registered into the `plugins.bundle.config` and
-  `plugins.row.config` slots. The row page passes its own form in props and the
-  bundle page passes none, so the card accepts either face and reduces both to
-  the same `{ state, write }`; both save and reset are one atomic mutation. It
-  imports only React primitives, so a moved internal client package cannot break
-  it.
+- `client.js` is the browser half: the configuration block over an entry's
+  settings form, registered into `plugins.bundle.config` alone and keyed by the
+  package name. That slot receives no configuration form from the page, so the
+  block reads the entry's form from the shared settings service; save and reset
+  are each one atomic mutation. It imports only React primitives, so a moved
+  internal client package cannot break it.
+- `docs/` holds the Plugins page's preview image and the one-line documents that
+  point at it, in English and Chinese.
 - `cordis.patch.yml` inserts the `http-proxy` row with the default addresses.
 
 ## Files
@@ -183,9 +190,10 @@ no proxy URL, because it may carry credentials.
 | `index.js` | The Host plugin: `Config`, the reconciliation loop, policy disposal, and the test route. |
 | `policy.js` | Configuration snapshot → resolver environment face, URL validation, log-safe addresses. |
 | `probe.js` | The test button's tunnel: CONNECT, TLS, one `GET`, timeout and reason mapping. |
-| `client.js` | The browser half: the configuration card over the shared settings form. |
+| `client.js` | The browser half: the configuration block over the entry's shared settings form. |
 | `cordis.patch.yml` | The `http-proxy` row this bundle inserts, with the default addresses. |
 | `locale/*.json` | Bundle title, description, and detail-document pointers used by the Plugins page. |
+| `docs/` | The detail documents (`DETAIL.md`, `DETAIL.zh.md`) and the preview illustration they show. |
 | `icon.svg` | The bundle's artwork in the Plugins lists and pages. |
 
 ## Troubleshooting

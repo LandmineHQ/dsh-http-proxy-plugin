@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-http-proxy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Route model requests and other outbound HTTP traffic through a configurable HTTP proxy.",
@@ -18,6 +18,7 @@
     "probe.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "docs",
     "icon.svg",
     "README.md",
     "README.zh.md"
