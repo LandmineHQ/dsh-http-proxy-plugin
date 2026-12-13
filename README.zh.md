@@ -34,7 +34,7 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 
 ## 环境要求
 
-- dsh `^0.2.2-rc.5`（在 `0.2.2-rc.5` 上验证，声明于 `engines.dsh`），并启用 Web app
+- dsh `^0.3.0-rc.1`（在 `0.3.0-rc.1` 上验证，声明于 `engines.dsh`），并启用 Web app
   bundle（浏览器端需要）。
 - 无需额外安装依赖：本 bundle 依赖的 `@deepseek-ai/dsh-http-proxy` 与
   `@deepseek-ai/schemastery` 由 dsh 自带，可从 dsh 安装目录或 profile 解析。
@@ -48,9 +48,9 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 ### Web UI（推荐）
 
 1. 打开 dsh Web UI，点击侧边栏的 **插件（Plugins）**。
-2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin#v1.2.0`
+2. 点击 **添加插件（Add plugin）**，填入 `github:<owner>/dsh-http-proxy-plugin#v1.3.0`
    （完整的 `https://github.com/<owner>/dsh-http-proxy-plugin` 地址也可以，同样带
-   `#v1.2.0` 后缀）。
+   `#v1.3.0` 后缀）。
 3. 点击 **安装（Install）**，完成后再点 **立即启用（Enable now）**。
 4. 如果新卡片没有立刻出现，刷新页面即可。带 HMR 的 profile 会在线应用，无需重启 dsh。
 
@@ -59,7 +59,7 @@ Node 内置的 `fetch` 不读取 `HTTP_PROXY`，因此没有额外支持时，�
 在该 dsh 实例里让 agent 执行：
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.2.0" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.3.0" })
 ```
 
 `install_bundle` 会安装包、选中它的 bundle 层并应用。注意返回的 `application`：
@@ -68,7 +68,7 @@ plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-prox
 ### 命令行
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.2.0
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.3.0
 ```
 
 这条命令会安装包、记录依赖并选中它的 bundle 层；带 HMR 的运行中 dsh 会直接应用，
@@ -196,8 +196,8 @@ Harness 进程中所有走普通 `fetch()` 的流量：
 
 ## Host 版本要求
 
-profile 的兼容性检查读取的是 `engines.dsh`：本 bundle 声明 `^0.2.2-rc.5`，并在 dsh
-`0.2.2-rc.5` 上验证。验证了更新的版本线之后，请在 [`package.json`](package.json) 中相应
+profile 的兼容性检查读取的是 `engines.dsh`：本 bundle 声明 `^0.3.0-rc.1`，并在 dsh
+`0.3.0-rc.1` 上验证。验证了更新的版本线之后，请在 [`package.json`](package.json) 中相应
 上调该范围，并保持它如实反映实际验证面——范围外的版本会在安装和启动时被拒绝，而不是留到
 运行时以看似代理故障的方式失败。
 

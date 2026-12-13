@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-http-proxy",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "description": "Route model requests and other outbound HTTP traffic through a configurable HTTP proxy.",
@@ -24,10 +24,10 @@
     "README.zh.md"
   ],
   "engines": {
-    "dsh": "^0.2.2-rc.5"
+    "dsh": "^0.3.0-rc.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-http-proxy": "^0.2.2-rc.5",
+    "@deepseek-ai/dsh-http-proxy": "^0.3.0-rc.1",
     "@deepseek-ai/schemastery": "^3.19.0"
   },
   "dsh": {

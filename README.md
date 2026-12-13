@@ -38,7 +38,7 @@ YAML.
 
 ## Requirements
 
-- dsh `^0.2.2-rc.5` (verified on `0.2.2-rc.5`, declared in `engines.dsh`) with the
+- dsh `^0.3.0-rc.1` (verified on `0.3.0-rc.1`, declared in `engines.dsh`) with the
   Web app bundle, for the browser half.
 - Nothing else to install: the bundle's two dependencies,
   `@deepseek-ai/dsh-http-proxy` and `@deepseek-ai/schemastery`, are shipped by
@@ -54,9 +54,9 @@ machine that already installed it.
 ### Web UI (recommended)
 
 1. Open the dsh Web UI and select **Plugins** in the sidebar.
-2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin#v1.2.0`
+2. Press **Add plugin** and enter `github:<owner>/dsh-http-proxy-plugin#v1.3.0`
    (a full `https://github.com/<owner>/dsh-http-proxy-plugin` URL also works,
-   with the same `#v1.2.0` suffix).
+   with the same `#v1.3.0` suffix).
 3. Press **Install**, then **Enable now** on the finished screen.
 4. Refresh the page if the new card does not appear. On a profile with HMR the
    bundle is applied live, without restarting dsh.
@@ -66,7 +66,7 @@ machine that already installed it.
 Ask the agent in that dsh instance to install the bundle:
 
 ```text
-plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.2.0" })
+plugin_manager({ action: "install_bundle", target: "github:<owner>/dsh-http-proxy-plugin#v1.3.0" })
 ```
 
 `install_bundle` installs the package, selects its bundle layer, and applies it.
@@ -76,7 +76,7 @@ means this profile runs without HMR and dsh has to be restarted.
 ### CLI
 
 ```sh
-dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.2.0
+dsh plugin --profile <profile> add github:<owner>/dsh-http-proxy-plugin#v1.3.0
 ```
 
 That installs the package, records the dependency, and selects its bundle layer;
@@ -225,7 +225,7 @@ no proxy URL, because it may carry credentials.
 ## Requirements for the Host
 
 `engines.dsh` is what the profile's compatibility check reads: the bundle declares
-`^0.2.2-rc.5`, verified against dsh `0.2.2-rc.5`. Raise that range in
+`^0.3.0-rc.1`, verified against dsh `0.3.0-rc.1`. Raise that range in
 [`package.json`](package.json) when you verify a newer line, and keep it honest —
 a release outside it is refused at installation and at startup rather than left
 to fail in ways that look like a proxy fault.
